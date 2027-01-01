@@ -1,8 +1,22 @@
+import '../../selection-quotes/native-chat-side-chat-sources.css'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { isStructuredTab } from '#shared/agent-session/view/structured-agent-session-tab'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '#shared/execution-host/execution-host'
+import { useAppStore } from '@/store'
+import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectNativeChatForkSourceOpenable } from './native-chat-fork-source-openable'
 import { openDesktopStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+import { beginNativeChatSideChatPlacement } from './native-chat-side-chat-placement'
+import { NativeChatSideChatSourcesContext } from '../../selection-quotes/native-chat-side-chat-sources-context'
+import {
+  useActiveSideChatIds,
+  useSessionSideChatSources
+} from '../../selection-quotes/side-chat-sources'
 import {
   NativeChatForkContext,
   NativeChatForkedFromContext,
@@ -27,7 +41,7 @@ export function NativeChatRowActionsProvider({
   forks,
   children
 }: {
-  pane: Pick<NativeChatStructuredViewProps, 'tabId' | 'agent' | 'target'>
+  pane: Pick<NativeChatStructuredViewProps, 'sessionId' | 'tabId' | 'agent' | 'target'>
   chat: {
     rewind: { surface: NativeChatRewindSurface | undefined }
     waitingAgentMail: NativeChatWaitingAgentMail
@@ -60,16 +74,64 @@ export function NativeChatRowActionsProvider({
         : undefined,
     [agent, target, worktreeId, sourceOpenable]
   )
+  const sourcesByItemId = useSessionSideChatSources(target, pane.sessionId)
+  const activeSideChatIds = useActiveSideChatIds(worktreeId, pane.tabId)
+  const openSideChat = useCallback(
+    (sideSessionId: string, sideAgent?: string) => {
+      if (!worktreeId) {
+        return
+      }
+      const executionHostId =
+        target.kind === 'local'
+          ? LOCAL_EXECUTION_HOST_ID
+          : toRuntimeExecutionHostId(target.environmentId)
+      const state = useAppStore.getState()
+      const tabs = state.unifiedTabsByWorktree[worktreeId] ?? []
+      const existing = tabs.find((tab) => isStructuredTab(tab) && tab.entityId === sideSessionId)
+      const parentGroupId = tabs.find((tab) => tab.id === pane.tabId)?.groupId
+      if (existing) {
+        if (parentGroupId && existing.groupId === parentGroupId) {
+          const placement = beginNativeChatSideChatPlacement(worktreeId, pane.tabId)
+          placement.settle({ sessionId: sideSessionId, executionHostId })
+          return
+        }
+        state.activateTab(existing.id, { worktreeId })
+        requestNativeChatComposerFocus(existing.id)
+        return
+      }
+      if (!sourceOpenable) {
+        return
+      }
+      const placement = beginNativeChatSideChatPlacement(worktreeId, pane.tabId)
+      void openDesktopStructuredSession(
+        {
+          kind: 'history',
+          structuredSession: { sessionId: sideSessionId, workspaceId: worktreeId },
+          agent: sideAgent ?? agent
+        },
+        { target, retry: 'open' }
+      ).then((opened) =>
+        placement.settle(opened ? { sessionId: sideSessionId, executionHostId } : undefined)
+      )
+    },
+    [agent, pane.tabId, sourceOpenable, target, worktreeId]
+  )
+  const sideChatSources = useMemo(
+    () => ({ sourcesByItemId, activeSideChatIds, openSideChat }),
+    [activeSideChatIds, openSideChat, sourcesByItemId]
+  )
   return (
     <NativeChatRewindContext.Provider value={chat.rewind.surface}>
       <NativeChatForkContext.Provider value={forks.fork}>
         <NativeChatSideChatForkPointContext.Provider value={forks.sideChat?.reportForkPoint}>
           <NativeChatForkedFromContext.Provider value={openSource}>
-            <NativeChatWaitingAgentMailContext.Provider value={chat.waitingAgentMail}>
-              <NativeChatWaitingAgentMailRowsContext.Provider value={chat.waitingAgentRows}>
-                {children}
-              </NativeChatWaitingAgentMailRowsContext.Provider>
-            </NativeChatWaitingAgentMailContext.Provider>
+            <NativeChatSideChatSourcesContext.Provider value={sideChatSources}>
+              <NativeChatWaitingAgentMailContext.Provider value={chat.waitingAgentMail}>
+                <NativeChatWaitingAgentMailRowsContext.Provider value={chat.waitingAgentRows}>
+                  {children}
+                </NativeChatWaitingAgentMailRowsContext.Provider>
+              </NativeChatWaitingAgentMailContext.Provider>
+            </NativeChatSideChatSourcesContext.Provider>
           </NativeChatForkedFromContext.Provider>
         </NativeChatSideChatForkPointContext.Provider>
       </NativeChatForkContext.Provider>

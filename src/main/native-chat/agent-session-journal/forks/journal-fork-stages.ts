@@ -14,6 +14,7 @@ import type Database from '../../../sqlite/sync-database'
 import type { JournalWriterTarget, JournalWriterCommand } from '../writing/journal-writer-command'
 import type { JournalReplacementItem } from '../context-epochs/journal-epoch-replacement'
 import type { NativeCopyOrigin } from '../context-epochs/journal-history-origin'
+import type { SideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import type { AgentSessionJournalIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
 import { assertJournalFence } from '../writing/journal-write-guards'
 import { validateJournalForkSource, type JournalForkSourceProof } from './journal-fork-source-proof'
@@ -28,6 +29,7 @@ export type JournalForkStageBegin = {
   source: JournalForkSourceProof | MovedChatSource
   historyOrigin?: NativeCopyOrigin
   sourceKeepsSchedules?: true
+  passage?: SideChatPassage
 }
 export type JournalForkInstall = {
   move?: true
@@ -186,7 +188,8 @@ export class JournalForkStages {
             // New forks keep their source's name; the mark comes from this link, never a suffix.
             plainName: true as const,
             ...(stage.source.capability === 'portable' ? { portable: true as const } : {}),
-            ...(stage.sourceKeepsSchedules ? { sourceKeepsSchedules: true as const } : {})
+            ...(stage.sourceKeepsSchedules ? { sourceKeepsSchedules: true as const } : {}),
+            ...(stage.passage ? { passage: stage.passage } : {})
           }
     let receipt = false
     const effects = command.effects?.map((effect) => {

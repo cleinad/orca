@@ -24801,6 +24801,7 @@
       "dismissDeliveryNotice": "Dismiss",
       "editDeliveryNotice": "Edit",
       "addSelectionToChat": "Add to Chat",
+      "askSelectionInSideChat": "Ask in side chat",
       "messageNotSent": "Message not sent",
       "userMessage": {
         "showFull": "Show full message",

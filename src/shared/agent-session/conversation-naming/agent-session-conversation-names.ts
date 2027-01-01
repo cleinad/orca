@@ -1,5 +1,6 @@
 import { isAgentSessionConversationName } from './agent-session-conversation-name'
 import { agentSessionForkNamingEqual, type AgentSessionForkNaming } from './agent-session-fork-name'
+import { readSideChatPassage } from '../../native-chat/side-chat/side-chat-passage'
 import { AgentSessionMovedToSchema } from '../lifecycle/agent-session-moved-to'
 import type {
   AgentSessionConversationName,
@@ -49,9 +50,15 @@ function readForkNaming(value: unknown): AgentSessionForkNaming | null | undefin
     return undefined
   }
   const plainName = 'plainName' in value ? value.plainName : undefined
-  return plainName === undefined || plainName === true
-    ? { sessionId: value.sessionId, ...(plainName ? { plainName } : {}) }
-    : undefined
+  if (plainName !== undefined && plainName !== true) {
+    return undefined
+  }
+  const passage = 'passage' in value ? readSideChatPassage(value.passage) : undefined
+  return {
+    sessionId: value.sessionId,
+    ...(plainName ? { plainName } : {}),
+    ...(passage ? { passage } : {})
+  }
 }
 
 /** A frame's whole naming state, or null when the frame says nothing about naming. A current host

@@ -1,0 +1,99 @@
+/* Passages a side chat was asked about: a quiet wash, stronger for the open side chat. */
+[data-native-chat-root] {
+  --side-chat-source: oklch(0.94 0.06 110);
+  --side-chat-source-active: oklch(0.9 0.1 110);
+  --side-chat-source-hover: oklch(0.93 0.1 108);
+  --side-chat-source-active-hover: oklch(0.89 0.14 108);
+}
+
+.dark [data-native-chat-root]:not(.nc-l),
+[data-native-chat-root].nc-d {
+  --side-chat-source: oklch(0.75 0.1 110 / 30%);
+  --side-chat-source-active: oklch(0.78 0.12 110 / 50%);
+  --side-chat-source-hover: oklch(0.82 0.13 108 / 40%);
+  --side-chat-source-active-hover: oklch(0.84 0.15 108 / 60%);
+}
+
+/* Side chat sources keep the text's own color, so code tokens and links stay legible. */
+:where(html.native-shell)[data-side-chat-sources]
+  [data-native-chat-root]::highlight(orca-side-chat-source),
+:where(html.web-shell)[data-side-chat-sources]
+  [data-native-chat-root]
+  ::highlight(orca-side-chat-source) {
+  background-color: var(--side-chat-source);
+}
+
+:where(html.native-shell)[data-side-chat-sources]
+  [data-native-chat-root]::highlight(orca-side-chat-source-active),
+:where(html.web-shell)[data-side-chat-sources]
+  [data-native-chat-root]
+  ::highlight(orca-side-chat-source-active) {
+  background-color: var(--side-chat-source-active);
+}
+
+:where(html.native-shell)[data-side-chat-sources]
+  [data-native-chat-root]::highlight(orca-side-chat-source-hover),
+:where(html.web-shell)[data-side-chat-sources]
+  [data-native-chat-root]
+  ::highlight(orca-side-chat-source-hover) {
+  background-color: var(--side-chat-source-hover);
+}
+
+:where(html.native-shell)[data-side-chat-sources]
+  [data-native-chat-root]::highlight(orca-side-chat-source-active-hover),
+:where(html.web-shell)[data-side-chat-sources]
+  [data-native-chat-root]
+  ::highlight(orca-side-chat-source-active-hover) {
+  background-color: var(--side-chat-source-active-hover);
+}
+
+/* Formulas take the tint whole; a text highlight through KaTeX hides glyphs. */
+[data-side-chat-source] {
+  background-color: var(--side-chat-source);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+[data-side-chat-source='active'] {
+  background-color: var(--side-chat-source-active);
+}
+
+[data-side-chat-source][data-side-chat-source-hover] {
+  background-color: var(--side-chat-source-hover);
+}
+
+[data-side-chat-source='active'][data-side-chat-source-hover] {
+  background-color: var(--side-chat-source-active-hover);
+}
+
+/* A display formula spans the line; tint only the typeset formula, as a text highlight would. */
+.math-display[data-side-chat-source],
+.katex-display[data-side-chat-source] {
+  background-color: transparent;
+}
+
+.math-display[data-side-chat-source] .katex,
+.katex-display[data-side-chat-source] > .katex {
+  background-color: var(--side-chat-source);
+  border-radius: 2px;
+}
+
+.math-display[data-side-chat-source='active'] .katex,
+.katex-display[data-side-chat-source='active'] > .katex {
+  background-color: var(--side-chat-source-active);
+}
+
+.math-display[data-side-chat-source][data-side-chat-source-hover],
+.katex-display[data-side-chat-source][data-side-chat-source-hover] {
+  background-color: transparent;
+}
+
+.math-display[data-side-chat-source][data-side-chat-source-hover] .katex,
+.katex-display[data-side-chat-source][data-side-chat-source-hover] > .katex {
+  background-color: var(--side-chat-source-hover);
+}
+
+.math-display[data-side-chat-source='active'][data-side-chat-source-hover] .katex,
+.katex-display[data-side-chat-source='active'][data-side-chat-source-hover] > .katex {
+  background-color: var(--side-chat-source-active-hover);
+}

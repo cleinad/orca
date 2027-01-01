@@ -1,6 +1,9 @@
 import { NATIVE_CHAT_IMAGE_OPERATION_PRESENTATION } from '#shared/native-chat/transcript/images/native-chat-generated-image'
-import { useContext } from 'react'
+import { useContext, useLayoutEffect } from 'react'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
+import { NativeChatSideChatSourcesContext } from '../../selection-quotes/native-chat-side-chat-sources-context'
+import { SIDE_CHAT_QUOTE_ITEM_ATTR } from '../../selection-quotes/side-chat-passage-dom'
+import { paintSideChatSources } from '../../selection-quotes/side-chat-sources'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
 import { useNativeChatBotAnswers } from './native-chat-bot-answer-context'
@@ -92,6 +95,62 @@ export function NativeChatAssistantMessageRow({
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
   const inSheet = useContext(NativeChatInSubagentSheet)
+  const sideChatContext = useContext(NativeChatSideChatSourcesContext)
+  const sideChatSources =
+    !isSystem && !inSheet ? sideChatContext?.sourcesByItemId.get(message.id) : undefined
+  const activeSideChatIds = sideChatContext?.activeSideChatIds
+  const openSideChat = sideChatContext?.openSideChat
+  const hasShownWords = shownWords.length > 0
+  // Layout effect: the passage is marked in the same frame as the click that asked about it.
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    if (!row || !hasShownWords || !sideChatSources?.length || !activeSideChatIds || !openSideChat) {
+      return
+    }
+    const quoteRoot = row.querySelector<HTMLElement>('[data-native-chat-quote-source]')
+    if (!quoteRoot) {
+      return
+    }
+    const painter = paintSideChatSources(quoteRoot, sideChatSources, activeSideChatIds)
+    const onClick = (event: MouseEvent): void => {
+      if (event.button !== 0 || event.defaultPrevented) {
+        return
+      }
+      if (!(quoteRoot.ownerDocument.getSelection()?.isCollapsed ?? true)) {
+        return
+      }
+      if (
+        event.target instanceof Element &&
+        event.target.closest('a, button, input, textarea, select')
+      ) {
+        return
+      }
+      const hit = painter.sourceAt(event)
+      if (!hit?.sessionId) {
+        return
+      }
+      openSideChat(hit.sessionId, hit.agent)
+    }
+    const onPointerMove = (event: PointerEvent): void => {
+      const source = event.buttons === 0 ? painter.sourceAt(event) : null
+      painter.setHovered(source)
+      quoteRoot.style.cursor = source ? 'pointer' : ''
+    }
+    const onPointerLeave = (): void => {
+      painter.setHovered(null)
+      quoteRoot.style.cursor = ''
+    }
+    quoteRoot.addEventListener('click', onClick)
+    quoteRoot.addEventListener('pointermove', onPointerMove)
+    quoteRoot.addEventListener('pointerleave', onPointerLeave)
+    return () => {
+      quoteRoot.removeEventListener('click', onClick)
+      quoteRoot.removeEventListener('pointermove', onPointerMove)
+      quoteRoot.removeEventListener('pointerleave', onPointerLeave)
+      quoteRoot.style.cursor = ''
+      painter.dispose()
+    }
+  }, [activeSideChatIds, hasShownWords, openSideChat, rowRef, sideChatSources])
   const showControls =
     !isSystem &&
     !isNarration &&
@@ -131,7 +190,9 @@ export function NativeChatAssistantMessageRow({
           className="text-sm"
           renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
           linkifyFilePaths
-          {...(isSystem ? {} : NATIVE_CHAT_QUOTE_SOURCE_PROPS)}
+          {...(isSystem
+            ? {}
+            : { ...NATIVE_CHAT_QUOTE_SOURCE_PROPS, [SIDE_CHAT_QUOTE_ITEM_ATTR]: message.id })}
           visualMessageId={message.role === 'assistant' ? message.id : undefined}
           // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
           streaming={streaming}

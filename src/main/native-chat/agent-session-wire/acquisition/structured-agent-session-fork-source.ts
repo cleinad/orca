@@ -28,6 +28,7 @@ import {
 import { acpAgentName } from '../../../acp/session/acp-structured-agent-definitions'
 import { readAcpForkSupport } from '../../../acp/capabilities/acp-fork-support'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import type { SideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
 import type { AgentSessionAttachParams } from './structured-agent-session-attach'
 import { importedAgentSessionForkTipSettled } from './imported-agent-session-fork-tip'
@@ -38,6 +39,7 @@ export type StructuredAgentSessionForkInput = {
   host: StructuredAgentSessionHost
   sessionId: string
   throughItemId: string
+  passage?: SideChatPassage
   agent: StructuredAgentId
   location: AgentSessionExecutionLocation
   envelope: AgentSessionAttachParams['envelope']

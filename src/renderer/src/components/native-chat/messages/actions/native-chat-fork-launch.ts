@@ -18,6 +18,7 @@ import {
   StructuredAgentSessionCreateAbandonedError,
   StructuredAgentSessionCreateRefusalError
 } from '@/lib/agent-session/launch/structured-agent-session-launch-errors'
+import type { SideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { StructuredAgentSessionForkSource } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import {
@@ -61,8 +62,13 @@ function executionHostIdFor(target: RuntimeClientTarget): ExecutionHostId {
     : toRuntimeExecutionHostId(target.environmentId)
 }
 
-/** A side chat (`/btw`) opens beside its source; its question, if any, is the fork's first message. */
-export type NativeChatSideChatRequest = { question?: string }
+/** A side chat (`/btw` or Ask in side chat) opens beside its source; `question` sends immediately,
+ *  while `draft` seeds the side chat's composer unsent. */
+export type NativeChatSideChatRequest = {
+  question?: string
+  draft?: string
+  passage?: SideChatPassage
+}
 
 /** Whether a side question reached the fork; `unconfirmed` may have. */
 type NativeChatSideQuestionDelivery = 'sent' | 'failed' | 'unconfirmed'
@@ -79,6 +85,7 @@ export async function launchNativeChatFork(
   request: NativeChatForkRequest & { side?: NativeChatSideChatRequest }
 ): Promise<NativeChatForkOutcome> {
   const question = request.side?.question
+  const draft = question ? undefined : request.side?.draft
   let launch: ReturnType<typeof startStructuredAgentLaunch>
   try {
     launch = startStructuredAgentLaunch(request.worktreeId, request.agent, {
@@ -89,7 +96,11 @@ export async function launchNativeChatFork(
       // A side chat is selected once it sits beside its source.
       activate: request.side === undefined,
       surfaceAddress: request.surfaceAddress,
-      ...(question ? { prompt: question, promptKeptByCaller: true as const } : {})
+      ...(question
+        ? { prompt: question, promptKeptByCaller: true as const }
+        : draft
+          ? { prompt: draft, promptDelivery: 'draft' as const }
+          : {})
     })
   } catch (error) {
     reportNativeChatForkFailure(request.agent, error, false)

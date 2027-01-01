@@ -196,7 +196,8 @@ export function structuredSummaryConversationNaming(
     forkedFrom: record.forkedFrom
       ? {
           sessionId: record.forkedFrom.sessionId,
-          ...(record.forkedFrom.plainName ? { plainName: true as const } : {})
+          ...(record.forkedFrom.plainName ? { plainName: true as const } : {}),
+          ...(record.forkedFrom.passage ? { passage: record.forkedFrom.passage } : {})
         }
       : null,
     ...(record.chatMove ? { movedTo: record.chatMove } : {}),

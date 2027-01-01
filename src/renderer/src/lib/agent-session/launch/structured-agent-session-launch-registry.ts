@@ -43,7 +43,10 @@ export function structuredLaunchIdentity(
 ): string {
   const { resumeFrom, forkFrom, executionHostId = LOCAL_EXECUTION_HOST_ID } = scope
   if (forkFrom) {
-    return `${agent}:${worktreeId}:fork:${executionHostId}:${forkFrom.sessionId}:${forkFrom.throughItemId}`
+    const passageKey = forkFrom.passage
+      ? `:${forkFrom.passage.itemId}:${forkFrom.passage.start}:${forkFrom.passage.end}`
+      : ''
+    return `${agent}:${worktreeId}:fork:${executionHostId}:${forkFrom.sessionId}:${forkFrom.throughItemId}${passageKey}`
   }
   // A conversation id names a transcript on one host; never join a resume running on another.
   return resumeFrom

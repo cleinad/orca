@@ -1,3 +1,5 @@
+import type { SideChatPassage } from '../../../native-chat/side-chat/side-chat-passage'
+
 /** The chat a fork was copied from, saved on the fork's record. */
 export type AgentSessionForkedFrom = {
   sessionId: string
@@ -11,4 +13,6 @@ export type AgentSessionForkedFrom = {
   portable?: true
   /** The source had live scheduled tasks when copied; they stay with it. */
   sourceKeepsSchedules?: true
+  /** The parent reply passage this side chat was asked about, so the parent can mark it. */
+  passage?: SideChatPassage
 }

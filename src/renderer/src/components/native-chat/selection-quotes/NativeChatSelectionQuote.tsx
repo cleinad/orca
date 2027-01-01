@@ -7,7 +7,7 @@ import {
   readNativeChatQuotableSelection
 } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from './native-chat-transcript-selection'
-import { SelectionAddToChatPopover } from './SelectionAddToChatPopover'
+import { SelectionAddToChatPopover, type QuotableSelection } from './SelectionAddToChatPopover'
 
 function copyTranscriptSelectionOnSelect(root: HTMLElement): void {
   if (!useAppStore.getState().settings?.terminalClipboardOnSelect) {
@@ -36,11 +36,17 @@ export function composerQuoteTarget(
 export function NativeChatSelectionQuote({
   rootRef,
   composerRef,
-  enabled
+  enabled,
+  onAskInSideChat,
+  askInSideChatDisabled = false,
+  shortcutsEnabled = false
 }: {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatQuoteTarget | null>
   enabled: boolean
+  onAskInSideChat?: (selection: QuotableSelection, root: HTMLElement) => boolean | void
+  askInSideChatDisabled?: boolean
+  shortcutsEnabled?: boolean
 }): React.JSX.Element {
   return (
     <SelectionAddToChatPopover
@@ -51,6 +57,19 @@ export function NativeChatSelectionQuote({
       }
       onSelectionSettled={copyTranscriptSelectionOnSelect}
       onAdd={(text) => composerRef.current?.appendText(formatNativeChatQuote(text))}
+      onAskInSideChat={
+        onAskInSideChat
+          ? (selection) => {
+              const root = rootRef.current
+              if (!root) {
+                return false
+              }
+              return onAskInSideChat(selection, root)
+            }
+          : undefined
+      }
+      askInSideChatDisabled={askInSideChatDisabled}
+      shortcutsEnabled={shortcutsEnabled}
     />
   )
 }

@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
-import { Quote } from 'lucide-react'
+import { MessagesSquare, Quote } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { addViewportSizeChangeListener } from '@/lib/window-activity/viewport-size-change-listener'
+import { isMacPlatform } from '@/lib/keyboard/native-chat-shortcut'
 import { useTranslate } from '@/i18n/use-translate'
 import { isSelectionChangeFromCopyClamp } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { isSameSelection, readSelectionEnds } from './selection-ends'
@@ -14,21 +15,83 @@ import {
 
 // Why: shown at once, a double-click's action would sit under the pointer and take the third click.
 const DOUBLE_CLICK_SETTLE_MS = 500
+const SHORTCUT_KEYS = ['1', '2'] as const
+
+function ariaShortcut(key: (typeof SHORTCUT_KEYS)[number]): string {
+  return `${isMacPlatform() ? 'Meta' : 'Control'}+${key}`
+}
+
+function shortcutLabel(key: (typeof SHORTCUT_KEYS)[number]): string {
+  return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`
+}
+
+function handleSelectionShortcutKeyDown(
+  event: KeyboardEvent,
+  content: HTMLDivElement | null,
+  shortcutsEnabled: boolean
+): void {
+  if (
+    !shortcutsEnabled ||
+    !content ||
+    event.shiftKey ||
+    event.altKey ||
+    event.isComposing ||
+    event.defaultPrevented
+  ) {
+    return
+  }
+  const mac = isMacPlatform()
+  if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+    return
+  }
+  const shortcutKey = SHORTCUT_KEYS.find((key) => event.code === `Digit${key}`)
+  if (!shortcutKey) {
+    return
+  }
+  const action = content.querySelector<HTMLButtonElement>(
+    `button[data-shortcut="${shortcutKey}"]:enabled`
+  )
+  if (!action) {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  action.click()
+}
+
+function SelectionShortcutHint({
+  shortcut
+}: {
+  shortcut: (typeof SHORTCUT_KEYS)[number]
+}): React.JSX.Element {
+  return (
+    <kbd
+      dir="ltr"
+      className="ml-0.5 inline-flex h-4 min-w-4 select-none items-center justify-center rounded border border-border bg-muted/70 px-1 font-mono text-3xs font-medium text-muted-foreground"
+    >
+      {shortcutLabel(shortcut)}
+    </kbd>
+  )
+}
 
 type QuoteRequest = {
   text: string
+  range: Range
   anchor: SelectionPopoverAnchor
 }
 
 export type QuotableSelection = { text: string; range: Range }
 
-/** Offers "Add to chat" beside a settled selection inside `rootRef` that `readQuotable` accepts. */
+/** Offers "Add to chat" (and optionally "Ask in side chat") beside a settled selection inside `rootRef`. */
 export function SelectionAddToChatPopover({
   rootRef,
   enabled,
   readQuotable,
   onSelectionSettled,
-  onAdd
+  onAdd,
+  onAskInSideChat,
+  askInSideChatDisabled = false,
+  shortcutsEnabled = false
 }: {
   rootRef: RefObject<HTMLElement | null>
   enabled: boolean
@@ -37,6 +100,11 @@ export function SelectionAddToChatPopover({
   onSelectionSettled?: (root: HTMLElement) => void
   /** `button` is where the offer was clicked, for a surface that opens a menu from it. */
   onAdd: (text: string, button: DOMRect) => void
+  /** Opens a side chat seeded with the selected passage; omit where side chats are unavailable. */
+  onAskInSideChat?: (selection: QuotableSelection) => boolean | void
+  askInSideChatDisabled?: boolean
+  /** Claims Mod+1 / Mod+2 while the popover is showing, ahead of tab/pane jumps. */
+  shortcutsEnabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [request, setRequest] = useState<QuoteRequest | null>(null)
@@ -93,7 +161,11 @@ export function SelectionAddToChatPopover({
           show(null)
           return
         }
-        show({ text: quotable.text, anchor: selectionPopoverAnchor(quotable.range, point) })
+        show({
+          text: quotable.text,
+          range: quotable.range.cloneRange(),
+          anchor: selectionPopoverAnchor(quotable.range, point)
+        })
       }, delay)
     }
     const onMouseUp = (event: MouseEvent): void => {
@@ -117,7 +189,10 @@ export function SelectionAddToChatPopover({
         show(null)
       }
     }
+    const onKeyDown = (event: KeyboardEvent): void =>
+      handleSelectionShortcutKeyDown(event, contentRef.current, shortcutsEnabled)
     document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('selectionchange', onSelectionChange)
     window.addEventListener('mouseup', onMouseUp)
     document.addEventListener('keyup', onKeyUp)
@@ -126,13 +201,14 @@ export function SelectionAddToChatPopover({
     return () => {
       close()
       document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('selectionchange', onSelectionChange)
       window.removeEventListener('mouseup', onMouseUp)
       document.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', close)
       removeResizeListener()
     }
-  }, [enabled, rootRef])
+  }, [enabled, rootRef, shortcutsEnabled])
 
   return (
     <Popover open={request !== null} onOpenChange={(open) => !open && setRequest(null)}>
@@ -152,10 +228,12 @@ export function SelectionAddToChatPopover({
           // Never takes focus itself, so it must not keep the composer from taking it.
           data-focus-behavior="page"
         >
-          <div className="p-0.5">
+          <div className="flex items-center gap-0.5 p-0.5">
             <Button
               variant="ghost"
               size="xs"
+              data-shortcut={shortcutsEnabled ? '1' : undefined}
+              aria-keyshortcuts={shortcutsEnabled ? ariaShortcut('1') : undefined}
               onClick={(event) => {
                 // Taken or not (the composer may have locked since), the offer is spent.
                 setRequest(null)
@@ -164,7 +242,27 @@ export function SelectionAddToChatPopover({
             >
               <Quote />
               {t('components.native-chat.addSelectionToChat', 'Add to Chat')}
+              {shortcutsEnabled ? <SelectionShortcutHint shortcut="1" /> : null}
             </Button>
+            {onAskInSideChat ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={askInSideChatDisabled}
+                data-shortcut={shortcutsEnabled ? '2' : undefined}
+                aria-keyshortcuts={shortcutsEnabled ? ariaShortcut('2') : undefined}
+                onClick={() => {
+                  setRequest(null)
+                  onAskInSideChat({ text: request.text, range: request.range })
+                }}
+              >
+                <MessagesSquare />
+                {t('components.native-chat.askSelectionInSideChat', 'Ask in side chat')}
+                {shortcutsEnabled && !askInSideChatDisabled ? (
+                  <SelectionShortcutHint shortcut="2" />
+                ) : null}
+              </Button>
+            ) : null}
           </div>
         </PopoverContent>
       ) : null}
