@@ -112,7 +112,8 @@ export async function importAdoptedTranscript(
       operationId: params.envelope.clientOperationId,
       fingerprint: params.envelope.payloadFingerprint,
       historyOrigin: params.fork.historyOrigin,
-      sourceKeepsSchedules: params.fork.sourceKeepsSchedules
+      sourceKeepsSchedules: params.fork.sourceKeepsSchedules,
+      ...(params.fork.passage ? { passage: params.fork.passage } : {})
     })
     if (options.uncommittedCreate) {
       return installation
@@ -125,7 +126,8 @@ export async function importAdoptedTranscript(
       const receipt = options.store.conversationReceipts.forkBoundary(record.sessionId, {
         sessionId: params.fork.sessionId,
         itemId: params.fork.itemId,
-        childBoundary: { kind: 'start' }
+        childBoundary: { kind: 'start' },
+        ...(params.fork.passage ? { passage: params.fork.passage } : {})
       })
       await params.fork.withAdmission(() =>
         attached.journal.write({ kind: 'fork-install' }, () => ({

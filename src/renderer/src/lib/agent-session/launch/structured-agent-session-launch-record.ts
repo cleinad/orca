@@ -2,6 +2,7 @@ import { isStructuredAgentId } from '#shared/agent-session/lifecycle/provider-ha
 import { isAgentSessionOptions } from '#shared/agent-session/lifecycle/agent-session-record'
 import { SendBodyStructure } from '#shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
 import { parseExecutionHostId } from '#shared/execution-host/execution-host'
+import { readSideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import { isAgentSessionSurfaceTabId } from '#shared/agent-session/view/agent-session-surface-tab-id'
 import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type {
@@ -181,7 +182,10 @@ function validForkSource(value: unknown): value is StructuredAgentSessionForkSou
     value.sessionId.length > 0 &&
     'throughItemId' in value &&
     typeof value.throughItemId === 'string' &&
-    value.throughItemId.length > 0
+    value.throughItemId.length > 0 &&
+    (!('passage' in value) ||
+      value.passage === undefined ||
+      readSideChatPassage(value.passage) !== undefined)
   )
 }
 

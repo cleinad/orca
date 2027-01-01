@@ -1,6 +1,9 @@
 import { useNativeChatMovedPlace } from './move/use-native-chat-moved-place'
 import { QueuedMessagesBlockedReason } from './queue/NativeChatQueuedMessageRowTools'
-import { useContext } from 'react'
+import { useCallback, useContext } from 'react'
+import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+import { captureSideChatPassage } from './selection-quotes/side-chat-passage-dom'
+import type { QuotableSelection } from './selection-quotes/SelectionAddToChatPopover'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
@@ -224,6 +227,24 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     sessionActive,
     harnessSwitch
   )
+  const forks = useNativeChatPaneFork(activeProps, controller, ownerWorktreeId)
+  const canAskInSideChat =
+    forks.fork?.support.kind === 'known' && forks.sideChat?.finishedForkItemId !== null
+  const onAskInSideChat = useCallback(
+    (selection: QuotableSelection, root: HTMLElement) => {
+      const sideChat = forks.sideChat
+      if (!sideChat) {
+        return false
+      }
+      const passage = captureSideChatPassage(root, selection.range) ?? undefined
+      const opened = sideChat.openDraft(formatNativeChatQuote(selection.text), passage)
+      if (opened) {
+        root.ownerDocument.getSelection()?.removeAllRanges()
+      }
+      return opened
+    },
+    [forks.sideChat]
+  )
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
@@ -237,6 +258,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     composerReady: composerShown && !imeHoldsComposer && install.unavailableHint === undefined,
     surfaceReady: !composerShown || imeHoldsComposer || install.unavailableHint !== undefined,
     conversationShown: viewState.kind === 'ready',
+    onAskInSideChat: canAskInSideChat ? onAskInSideChat : undefined,
+    askInSideChatDisabled: forks.sideChat?.opening === true,
     ...paneCommands
   })
   useNativeChatHeldComposerHandoff(surface.rootRef, draftScopeKey, imeHoldsComposer)
@@ -247,7 +270,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     surface.find
   )
   useVisibleChatHostAgents(props.target, props.isVisible, props.sessionId)
-  const forks = useNativeChatPaneFork(activeProps, controller, ownerWorktreeId)
   const transport = useNativeChatStructuredComposerTransport({
     props: activeProps,
     controller,

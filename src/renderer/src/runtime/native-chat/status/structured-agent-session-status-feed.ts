@@ -109,9 +109,17 @@ function createOwner(target: RuntimeClientTarget): OwnedStatusFeed {
       confirmedSessions.add(event.session.sessionId)
       knownSleep.set(event.session.sessionId, agentSessionStatusSleptAt(event.session))
     } else if (event.type === 'removed' && Array.isArray(event.sessionIds)) {
+      let removedName = false
       for (const sessionId of event.sessionIds) {
         confirmedSessions.delete(sessionId)
         knownSleep.delete(sessionId)
+        if (names.delete(sessionId)) {
+          removedName = true
+          touched.add(sessionId)
+        }
+      }
+      if (removedName) {
+        namingRevision += 1
       }
     } else {
       return

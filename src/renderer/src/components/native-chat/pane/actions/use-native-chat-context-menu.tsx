@@ -36,6 +36,7 @@ import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
 import { NativeChatSelectionQuote } from '../../selection-quotes/NativeChatSelectionQuote'
+import type { QuotableSelection } from '../../selection-quotes/SelectionAddToChatPopover'
 import { NativeChatPaneMenuItems } from './NativeChatPaneMenuItems'
 import { NativeChatStructuredPaneMenuItems } from './NativeChatStructuredPaneMenuItems'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
@@ -87,6 +88,9 @@ export type UseNativeChatContextMenuArgs = {
   handOff?: NativeChatHandOff
   /** A structured chat tab's Orca session ID; a chat in a terminal pane is that terminal's agent. */
   resolveOrcaSessionId?: () => Promise<string | null>
+  onAskInSideChat?: (selection: QuotableSelection, root: HTMLElement) => boolean | void
+  askInSideChatDisabled?: boolean
+  selectionShortcutsEnabled?: boolean
 } & NativeChatContextMenuTargetArgs
 
 type NativeChatContextMenuTargetArgs = {
@@ -138,6 +142,9 @@ export function useNativeChatContextMenu({
   chatSession,
   handOff,
   resolveOrcaSessionId,
+  onAskInSideChat,
+  askInSideChatDisabled,
+  selectionShortcutsEnabled,
   messageListRef,
   fileLinkContext = null,
   rewind,
@@ -245,6 +252,9 @@ export function useNativeChatContextMenu({
           rootRef={rootRef}
           composerRef={composerRef}
           enabled={enabled && !(state.open && hasItems)}
+          onAskInSideChat={onAskInSideChat}
+          askInSideChatDisabled={askInSideChatDisabled}
+          shortcutsEnabled={selectionShortcutsEnabled}
         />
         <DropdownMenuPointAnchor {...state.point} />
         <DropdownMenuContent

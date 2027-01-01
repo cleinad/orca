@@ -63,6 +63,7 @@ export async function prepareStructuredAgentSessionFork(
   const fork = (prepared: JournalSqlForkCopy) => ({
     sessionId: record.sessionId,
     itemId: throughItemId,
+    ...(input.passage && record.sessionId === input.sessionId ? { passage: input.passage } : {}),
     revalidate: async () => {
       await requireCurrent()
     },

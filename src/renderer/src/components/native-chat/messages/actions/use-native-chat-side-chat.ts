@@ -1,5 +1,7 @@
 import { useContext, useLayoutEffect, useMemo, useState } from 'react'
+import type { SideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { addPendingSideChatSource } from '../../selection-quotes/side-chat-sources'
 import {
   NativeChatForkContext,
   NativeChatSideChatForkPointContext
@@ -21,13 +23,16 @@ export type NativeChatSideChat = {
   /** Starts one; the reason when it can't start now, else whether it started (with a question:
    *  whether the question went out). */
   open: (question: string) => Promise<{ refused: string } | { started: boolean }>
+  /** Opens a side chat with `draft` unsent in its composer and marks `passage` in this chat. */
+  openDraft: (draft: string, passage?: SideChatPassage) => boolean
   /** The transcript's newest response that offers Fork, as drawn. */
   reportForkPoint: (point: NativeChatSideChatForkPoint) => void
 }
 
 /** Undefined where Orca can't fork this chat, so `/btw` stays the agent's. */
 export function useNativeChatSideChat(
-  fork: NativeChatForkSurface | undefined
+  fork: NativeChatForkSurface | undefined,
+  parentSessionId?: string
 ): NativeChatSideChat | undefined {
   // Nothing drawn yet means no response to fork through.
   const [point, reportForkPoint] = useState<NativeChatSideChatForkPoint>({ kind: 'no-reply' })
@@ -72,9 +77,21 @@ export function useNativeChatSideChat(
         }
         const outcome = await fork.request(next.throughItemId, question ? { question } : {})
         return { started: question ? outcome?.question === 'sent' : outcome?.chat !== undefined }
+      },
+      openDraft: (draft, passage) => {
+        const next = start()
+        if ('refused' in next) {
+          return false
+        }
+        const release =
+          parentSessionId && passage ? addPendingSideChatSource(parentSessionId, passage) : null
+        void fork
+          .request(next.throughItemId, { draft, ...(passage ? { passage } : {}) })
+          .finally(() => release?.())
+        return true
       }
     }
-  }, [fork, point, t])
+  }, [fork, parentSessionId, point, t])
 }
 
 /** What the transcript needs to find the response `/btw` forks through; undefined where nothing

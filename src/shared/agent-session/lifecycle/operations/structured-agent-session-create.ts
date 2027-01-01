@@ -1,4 +1,5 @@
 import type { StructuredAgentId } from '../provider-handles/agent-session-provider-handle'
+import type { SideChatPassage } from '../../../native-chat/side-chat/side-chat-passage'
 import type { AgentJournalMessageItem } from '../../journal/agent-session-journal-types'
 import type { AgentSessionMutationEnvelope } from '../../agent-session-wire'
 import type { z } from 'zod'
@@ -17,7 +18,11 @@ export type StructuredAgentSessionResumeSource = {
 }
 
 /** The source chat and the response whose turn the fork copies through. */
-export type StructuredAgentSessionForkSource = { sessionId: string; throughItemId: string }
+export type StructuredAgentSessionForkSource = {
+  sessionId: string
+  throughItemId: string
+  passage?: SideChatPassage
+}
 
 export type StructuredAgentSessionCreateParams = {
   envelope: AgentSessionMutationEnvelope

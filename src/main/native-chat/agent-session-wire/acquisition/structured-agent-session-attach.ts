@@ -5,6 +5,7 @@ import type { NativeCopyOrigin } from '../../agent-session-journal/context-epoch
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
 // Store CAS and idempotency rows make retried create/ensure replay instead of reserving another owner.
 
+import type { SideChatPassage } from '#shared/native-chat/side-chat/side-chat-passage'
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionOwnerProbe } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import type {
@@ -63,6 +64,7 @@ export type AgentSessionAttachParams = {
     withAdmission: <T>(run: () => Promise<T>) => Promise<T>
     historyOrigin?: NativeCopyOrigin
     sourceKeepsSchedules?: true
+    passage?: SideChatPassage
     /** A portable fork's name; a native one names the chat through `adopt`. */
     conversationName?: string
   }

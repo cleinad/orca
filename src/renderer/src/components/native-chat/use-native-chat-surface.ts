@@ -30,6 +30,7 @@ import {
   type NativeChatPaneShortcut
 } from './pane/routing/native-chat-pane-shortcut'
 import type { NativeChatFileLinkContext } from './links/actions/native-chat-file-link-context'
+import type { QuotableSelection } from './selection-quotes/SelectionAddToChatPopover'
 
 type NativeChatSurfaceTranscript = Pick<NativeChatMessageListHandle, 'revealFindMatch'> &
   Partial<
@@ -71,6 +72,8 @@ export type NativeChatSurfaceArgs = {
   onKeyDown?: (event: ReactKeyboardEvent<HTMLDivElement>) => void
   /** What the composer's `/resume` opens; a conversation's own history by default. */
   sessionHistory?: NativeChatSessionHistoryScope
+  onAskInSideChat?: (selection: QuotableSelection, root: HTMLElement) => boolean | void
+  askInSideChatDisabled?: boolean
 }
 
 /** Everything a chat screen's root owns, identical for every chat: find, links, context menu,
@@ -91,7 +94,9 @@ export function useNativeChatSurface({
   onSplit,
   onPointerDownCapture: screenPointerDownCapture,
   onKeyDown,
-  sessionHistory = 'conversation'
+  sessionHistory = 'conversation',
+  onAskInSideChat,
+  askInSideChatDisabled
 }: NativeChatSurfaceArgs) {
   const rootRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -131,7 +136,10 @@ export function useNativeChatSurface({
       down: formatShortcutLabel('terminal.splitDown', keybindings)
     },
     messageListRef: transcriptRef,
-    onFind: find.open
+    onFind: find.open,
+    onAskInSideChat,
+    askInSideChatDisabled,
+    selectionShortcutsEnabled: active
   })
   const onSplitKey = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
